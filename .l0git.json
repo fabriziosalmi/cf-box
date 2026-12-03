@@ -1,0 +1,7 @@
+{
+  "gate_options": {
+    "ignored_file_tracked": {
+      "exclude_paths": ["reports/*"]
+    }
+  }
+}
