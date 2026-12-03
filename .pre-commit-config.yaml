@@ -36,12 +36,14 @@ repos:
     hooks:
       - id: no-wip-commits
         name: Check for WIP commits
-        entry: bash -c 'if git log -1 --pretty=%B | grep -iE "wip|work in progress|TODO|FIXME"; then echo "Error: Commit message contains WIP markers"; exit 1; fi'
+        entry: >-
+          bash -c 'if git log -1 --pretty=%B | grep -iE "wip|work in progress|TODO|FIXME"; then echo "Error: Commit message contains WIP markers"; exit 1; fi'
         language: system
         stages: [commit-msg]
 
       - id: prevent-export-commits
         name: Prevent committing export files
-        entry: bash -c 'if git diff --cached --name-only | grep -E "^(exports|reports)/"; then echo "Error: Attempting to commit export/report files"; exit 1; fi'
+        entry: >-
+          bash -c 'if git diff --cached --name-only | grep -E "^(exports|reports)/"; then echo "Error: Attempting to commit export/report files"; exit 1; fi'
         language: system
         pass_filenames: false
