@@ -95,6 +95,7 @@ def tool(request, tmp_path, monkeypatch):
         get_dns_records=AsyncMock(return_value=[]),
         post_graphql=AsyncMock(return_value=None),
         close=AsyncMock(),
+        failures=[],
     )
     with patch.object(module, "CloudflareAPIClient", return_value=client) as client_class:
         yield getattr(module, function), client
@@ -117,6 +118,23 @@ class TestExitStatus:
         assert await run_tool() == 1
         assert "accounts found" in capsys.readouterr().err
         assert not (tmp_path / "exports" / "cloudflare_export.json").exists()
+
+    async def test_failed_request(self, tool, capsys):
+        """Test that a partial result is not a success."""
+        run_tool, client = tool
+        client.failures.append("zones/z1/dns_records (page 1): Forbidden")
+        assert await run_tool() == 1
+        assert "zones/z1/dns_records (page 1): Forbidden" in capsys.readouterr().err
+
+    async def test_accounts_not_readable(self, tool, capsys):
+        """Test that a refused account list is not reported as an empty one."""
+        run_tool, client = tool
+        client.get_accounts.return_value = []
+        client.failures.append("accounts (page 1): Invalid API Token")
+        assert await run_tool() == 1
+        err = capsys.readouterr().err
+        assert "Invalid API Token" in err
+        assert "accounts found" not in err
 
     async def test_runtime_error(self, tool):
         """Test that an unexpected error is not swallowed."""

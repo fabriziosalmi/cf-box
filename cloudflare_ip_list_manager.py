@@ -1,5 +1,6 @@
 import requests
 import os
+import sys
 import yaml
 from datetime import datetime
 from typing import Dict, List, Optional, Any
@@ -76,7 +77,8 @@ def generate_markdown_report(report_log, start_time, end_time, anonymize_flag):
     
     print(f"📄 Report saved: {report_file}")
 
-def main():
+def main() -> int:
+    """Returns the exit code: the daily workflow must turn red when nothing was done."""
     start_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     report_log = []
 
@@ -84,20 +86,20 @@ def main():
     config_path = "config.yaml"
 
     if not api_token:
-        print("❌ CLOUDFLARE_API_TOKEN is not set.")
-        return
+        print("❌ CLOUDFLARE_API_TOKEN is not set.", file=sys.stderr)
+        return 1
 
     config = load_config(config_path)
     if not config:
-        print("❌ Failed to load config file.")
-        return
+        print("❌ Failed to load config file.", file=sys.stderr)
+        return 1
 
     anonymize_flag = config.get("anonymize", False)  # Default to False
 
     accounts = get_cloudflare_accounts(api_token)
     if not accounts:
-        print("❌ No Cloudflare accounts found.")
-        return
+        print("❌ No Cloudflare accounts found.", file=sys.stderr)
+        return 1
 
     for account in accounts:
         account_id = account["id"]
@@ -111,6 +113,7 @@ def main():
 
     end_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     generate_markdown_report(report_log, start_time, end_time, anonymize_flag)
+    return 0
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

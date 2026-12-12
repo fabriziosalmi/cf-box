@@ -27,6 +27,22 @@ class CloudflareAPIClient:
             "Authorization": f"Bearer {api_token}",
             "Content-Type": "application/json",
         }
+        # What could not be read, one line per failed request. Results are partial when
+        # this is not empty: the tools say so and exit 1.
+        self.failures: List[str] = []
+
+    def _failed(self, what: str, data: Optional[Dict[str, Any]]) -> None:
+        """Record a request that gave no usable answer.
+
+        Args:
+            what: Endpoint or query that failed
+            data: Response body, or None when no response arrived
+        """
+        errors = (data or {}).get("errors") or []
+        reasons = [str(e["message"]) for e in errors if isinstance(e, dict) and e.get("message")]
+        reason = "; ".join(reasons) or ("refused by the API" if data else "no valid response")
+        logger.error("request_gave_no_result", what=what, reason=reason)
+        self.failures.append(f"{what}: {reason}")
 
     async def request(
         self,
@@ -96,7 +112,10 @@ class CloudflareAPIClient:
 
             data = await self.request("GET", paginated_url)
 
-            if not data or not data.get("success") or not data.get("result"):
+            if not data or not data.get("success"):
+                self._failed(f"{endpoint} (page {page})", data)
+                break
+            if not data.get("result"):
                 break
 
             results = data["result"]
@@ -160,7 +179,12 @@ class CloudflareAPIClient:
         """
         url = "https://api.cloudflare.com/client/v4/graphql"
         payload = {"query": query}
-        return await self.request("POST", url, max_retries=max_retries, payload=payload)
+        data = await self.request("POST", url, max_retries=max_retries, payload=payload)
+        # GraphQL answers 200 when the query fails, with the reason in "errors".
+        if not data or data.get("errors") or not data.get("data"):
+            self._failed("graphql", data)
+            return None
+        return data
 
     async def close(self) -> None:
         """Close the client session."""

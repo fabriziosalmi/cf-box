@@ -10,7 +10,7 @@ from typing import Any, Dict, List
 
 import yaml
 
-from cf_box.cli import parse_args
+from cf_box.cli import parse_args, report_failures
 from cf_box.client import CloudflareAPIClient
 from cf_box.logging_config import configure_logging, get_logger
 
@@ -119,7 +119,8 @@ async def manage_ip_lists() -> int:
     """Manage Cloudflare IP lists.
 
     Returns:
-        Process exit code: 0 on success, 1 if the token is missing or no account is visible
+        Process exit code: 0 on success, 1 if the token is missing, no account is visible or
+        a request failed (what was read is still saved)
     """
     start_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     report_log: List[str] = []
@@ -140,6 +141,8 @@ async def manage_ip_lists() -> int:
 
         if not accounts:
             logger.warning("no_accounts_found")
+            if report_failures(client.failures):
+                return 1
             print("❌ No Cloudflare accounts found.", file=sys.stderr)
             return 1
 
@@ -167,7 +170,7 @@ async def manage_ip_lists() -> int:
 
     end_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     generate_markdown_report(report_log, start_time, end_time, anonymize_flag)
-    return 0
+    return report_failures(client.failures)
 
 
 def main() -> int:
