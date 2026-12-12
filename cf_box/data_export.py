@@ -3,16 +3,17 @@
 import asyncio
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Any, Dict, List
 
 import pandas as pd
 import yaml
 
+from cf_box.cli import parse_args
 from cf_box.client import CloudflareAPIClient
 from cf_box.database import DatabaseManager
 from cf_box.logging_config import configure_logging, get_logger
-from cf_box.pdf_generator import PDFGenerator
 
 logger = get_logger(__name__)
 
@@ -138,23 +139,30 @@ def save_excel(data: List[Dict[str, Any]], filepath: str) -> None:
     logger.info("excel_saved", filepath=filepath, rows=len(data))
 
 
-async def export_cloudflare_data() -> None:
+async def export_cloudflare_data() -> int:
     """Export Cloudflare data including accounts, zones, and DNS records.
 
     This async function fetches data from the Cloudflare API using the provided API token,
     anonymizes the data if specified in the configuration, and saves the data in
     multiple formats (JSON, CSV, Excel, PDF, SQLite).
+
+    Returns:
+        Process exit code: 0 on success, 1 if the token is missing or no account is visible
     """
     api_token = os.getenv("CLOUDFLARE_API_TOKEN")
     if not api_token:
         logger.error("api_token_missing")
-        print("❌ CLOUDFLARE_API_TOKEN is not set.")
-        return
+        print("❌ CLOUDFLARE_API_TOKEN is not set.", file=sys.stderr)
+        return 1
 
     config = load_config("config.yaml")
     anonymize_flag = config.get("anonymize", True)
 
     logger.info("export_started", anonymize=anonymize_flag)
+
+    # WeasyPrint loads native libraries at import time: import it only when exporting, so
+    # --help, --version and the token check work on hosts where they are missing.
+    from cf_box.pdf_generator import PDFGenerator
 
     # Initialize clients
     client = CloudflareAPIClient(api_token)
@@ -165,6 +173,11 @@ async def export_cloudflare_data() -> None:
         # Fetch data
         logger.info("fetching_accounts")
         accounts = await client.get_accounts()
+
+        if not accounts:
+            logger.warning("no_accounts_found")
+            print("❌ No Cloudflare accounts found.", file=sys.stderr)
+            return 1
 
         all_zones: List[Dict[str, Any]] = []
         all_dns_records: List[Dict[str, Any]] = []
@@ -211,6 +224,7 @@ async def export_cloudflare_data() -> None:
         db_manager.save_dns_records(all_dns_records)
 
         logger.info("export_completed", total_accounts=len(accounts), total_zones=len(all_zones), total_dns_records=len(all_dns_records))
+        return 0
 
     except Exception as e:
         logger.error("export_failed", error=str(e))
@@ -220,11 +234,12 @@ async def export_cloudflare_data() -> None:
         db_manager.close()
 
 
-def main() -> None:
+def main() -> int:
     """Main entry point for data export."""
+    parse_args("cf-data-export", "Export Cloudflare accounts, zones and DNS records.")
     configure_logging()
-    asyncio.run(export_cloudflare_data())
+    return asyncio.run(export_cloudflare_data())
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

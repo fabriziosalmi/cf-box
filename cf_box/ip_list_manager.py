@@ -3,12 +3,14 @@
 import asyncio
 import os
 import re
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List
 
 import yaml
 
+from cf_box.cli import parse_args
 from cf_box.client import CloudflareAPIClient
 from cf_box.logging_config import configure_logging, get_logger
 
@@ -113,16 +115,20 @@ def generate_markdown_report(
     logger.info("report_saved", report_file=str(report_file))
 
 
-async def manage_ip_lists() -> None:
-    """Manage Cloudflare IP lists."""
+async def manage_ip_lists() -> int:
+    """Manage Cloudflare IP lists.
+
+    Returns:
+        Process exit code: 0 on success, 1 if the token is missing or no account is visible
+    """
     start_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     report_log: List[str] = []
 
     api_token = os.getenv("CLOUDFLARE_API_TOKEN")
     if not api_token:
         logger.error("api_token_missing")
-        print("❌ CLOUDFLARE_API_TOKEN is not set.")
-        return
+        print("❌ CLOUDFLARE_API_TOKEN is not set.", file=sys.stderr)
+        return 1
 
     config = load_config("config.yaml")
     anonymize_flag = config.get("anonymize", False)
@@ -134,8 +140,8 @@ async def manage_ip_lists() -> None:
 
         if not accounts:
             logger.warning("no_accounts_found")
-            print("❌ No Cloudflare accounts found.")
-            return
+            print("❌ No Cloudflare accounts found.", file=sys.stderr)
+            return 1
 
         for account in accounts:
             account_id = account["id"]
@@ -161,13 +167,15 @@ async def manage_ip_lists() -> None:
 
     end_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     generate_markdown_report(report_log, start_time, end_time, anonymize_flag)
+    return 0
 
 
-def main() -> None:
+def main() -> int:
     """Main entry point for IP list manager."""
+    parse_args("cf-ip-manager", "Manage Cloudflare IP lists across accounts.")
     configure_logging()
-    asyncio.run(manage_ip_lists())
+    return asyncio.run(manage_ip_lists())
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

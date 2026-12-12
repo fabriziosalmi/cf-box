@@ -58,6 +58,9 @@ cf-ip-manager
 cf-analytics
 ```
 
+Each tool also accepts `--help` and `--version`, which need no token. Exit codes:
+`0` success, `1` missing token, no visible account or unhandled error, `2` unknown option.
+
 ## Two ways to run the same tools
 
 The repository carries two generations of the same three tools, and both are

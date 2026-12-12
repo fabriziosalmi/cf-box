@@ -3,10 +3,12 @@
 import asyncio
 import json
 import os
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
+from cf_box.cli import parse_args
 from cf_box.client import CloudflareAPIClient
 from cf_box.logging_config import configure_logging, get_logger
 
@@ -140,13 +142,17 @@ def save_json(data: Any, filepath: str) -> None:
     logger.info("json_saved", filepath=filepath)
 
 
-async def export_cloudflare_analytics() -> None:
-    """Export Cloudflare analytics data for the last 24 hours."""
+async def export_cloudflare_analytics() -> int:
+    """Export Cloudflare analytics data for the last 24 hours.
+
+    Returns:
+        Process exit code: 0 on success, 1 if the token is missing or no account is visible
+    """
     api_token = os.getenv("CLOUDFLARE_API_TOKEN")
     if not api_token:
         logger.error("api_token_missing")
-        print("❌ CLOUDFLARE_API_TOKEN is not set.")
-        return
+        print("❌ CLOUDFLARE_API_TOKEN is not set.", file=sys.stderr)
+        return 1
 
     logger.info("analytics_export_started")
 
@@ -159,8 +165,8 @@ async def export_cloudflare_analytics() -> None:
 
         if not accounts:
             logger.warning("no_accounts_found")
-            print("❌ No accounts found. Exiting.")
-            return
+            print("❌ No accounts found. Exiting.", file=sys.stderr)
+            return 1
 
         # Define time range (last 24 hours)
         end_time = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -189,13 +195,14 @@ async def export_cloudflare_analytics() -> None:
         if not all_results:
             logger.warning("no_analytics_data_to_export")
             print("⚠️ No analytics data to export. Exiting.")
-            return
+            return 0
 
         # Save exports
         save_json(all_results, f"{EXPORT_DIR}/cloudflare_aggregated_analytics.json")
         save_json(all_totals, f"{EXPORT_DIR}/cloudflare_aggregated_accounts.json")
 
         logger.info("analytics_export_completed", total_results=len(all_results))
+        return 0
 
     except Exception as e:
         logger.error("analytics_export_failed", error=str(e))
@@ -204,11 +211,12 @@ async def export_cloudflare_analytics() -> None:
         await client.close()
 
 
-def main() -> None:
+def main() -> int:
     """Main entry point for analytics export."""
+    parse_args("cf-analytics", "Export Cloudflare analytics for the last 24 hours.")
     configure_logging()
-    asyncio.run(export_cloudflare_analytics())
+    return asyncio.run(export_cloudflare_analytics())
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
