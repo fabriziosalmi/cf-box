@@ -4,8 +4,8 @@
 
 ## Features
 
-*   **IP List Manager:** Centrally manage multiple IP access rule lists across your Cloudflare accounts using a single, easy-to-maintain YAML configuration. [Link](https://github.com/fabriziosalmi/cf-box/blob/main/ip_list_manager.md)
-*   **Data Export:** Export detailed data from all your Cloudflare accounts, including zones, DNS records, and settings, to various formats (JSON, CSV, Excel, PDF). [Link](https://github.com/fabriziosalmi/cf-box/blob/main/data_export.md)
+*   **Account report (`cf-ip-manager`):** List the Cloudflare accounts your token can see, in a Markdown report. Despite its name it does not synchronize IP lists. [Link](https://github.com/fabriziosalmi/cf-box/blob/main/ip_list_manager.md)
+*   **Data Export:** Export detailed data from all your Cloudflare accounts, including zones and DNS records, to various formats (JSON, CSV, Excel, PDF). [Link](https://github.com/fabriziosalmi/cf-box/blob/main/data_export.md)
 *   **Analytics Export:** Fetch and export aggregated analytics data from Cloudflare using GraphQL
 *   **Async/Await Support:** Modern async architecture using aiohttp for improved performance
 *   **Structured Logging:** Professional logging with structlog for better observability
@@ -51,7 +51,7 @@ export CLOUDFLARE_API_TOKEN=your_api_token_here
 # Export Cloudflare data
 cf-data-export
 
-# Manage IP lists
+# List the accounts the token can see (no IP list is synchronized)
 cf-ip-manager
 
 # Export analytics
@@ -73,12 +73,12 @@ live. Knowing which one you are looking at saves confusion:
 | Code | `cf_box/` | `cloudflare_data_export.py`, `cloudflare_ip_list_manager.py`, `cloudflare_aggregated_analytics.py` |
 | How it runs | `cf-data-export` and the other entry points, `python -m cf_box.data_export`, Docker and Compose | `python3 cloudflare_data_export.py` |
 | Dependencies | `pyproject.toml`: aiohttp, SQLAlchemy, Pydantic, structlog, Jinja2, WeasyPrint | `requirements.txt`: requests, pandas, openpyxl, reportlab |
-| Used by | Everything documented above | The scheduled workflow in `.github/workflows/` (`cloudflare_ip_list_manager.py`) |
+| Used by | Everything documented above | The manual workflow in `.github/workflows/` (`cloudflare_ip_list_manager.py`) |
 | Documented in | This README | `data_export.md`, `ip_list_manager.md` |
 
 The package is the supported path: it is what the entry points, the Dockerfile
 and the Compose file use, and it is what `tests/` covers. The root scripts are
-the earlier generation, kept because the daily workflow still runs one of them,
+the earlier generation, kept because the manual workflow still runs one of them,
 so `requirements.txt` is not stale: it is what that workflow installs.
 
 If you are installing cf-box, use the package. The per-tool documents describe
@@ -123,7 +123,7 @@ The project follows a modern Python package structure:
   - `pdf_generator.py` - Template-based PDF generation
   - `logging_config.py` - Structured logging configuration
   - `data_export.py` - Data export module
-  - `ip_list_manager.py` - IP list management
+  - `ip_list_manager.py` - Account report
   - `aggregated_analytics.py` - Analytics export
 
 ## Related Projects

@@ -1,4 +1,4 @@
-# Cloudflare IP List Sync Configuration
+# cf-box configuration. Only `anonymize` is read: the lists below are not synchronized.
 accounts:
   - id: "<your-cloudflare-account-id>"
     name: "Yet Another Cloudflare Account"

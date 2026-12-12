@@ -65,7 +65,7 @@ def generate_markdown_report(report_log, start_time, end_time, anonymize_flag):
     report_file = os.path.join(REPORTS_DIR, f"cf_sync_{timestamp}.md")
 
     with open(report_file, "w") as f:
-        f.write(f"# Cloudflare IP List Sync Report - {timestamp}\n\n")
+        f.write(f"# Cloudflare Account Report - {timestamp}\n\n")
         f.write(f"**Start Time:** {start_time}\n\n")
         f.write(f"**End Time:** {end_time}\n\n")
         f.write("## Summary\n")
@@ -108,8 +108,8 @@ def main() -> int:
         masked_account_id = anonymize(account_id, anonymize_flag)
         masked_account_name = anonymize(account_name, anonymize_flag)
 
-        print(f"📌 Managing IP lists for {masked_account_name} (ID: {masked_account_id})")
-        report_log.append(f"### 📌 Managing IP lists for `{masked_account_name}` (ID: `{masked_account_id}`)")
+        print(f"📌 Account {masked_account_name} (ID: {masked_account_id})")
+        report_log.append(f"### 📌 Account `{masked_account_name}` (ID: `{masked_account_id}`)")
 
     end_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     generate_markdown_report(report_log, start_time, end_time, anonymize_flag)
