@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cf-box"
 version = "1.1.2"
-description = "Cloudflare API data export and IP list management tools"
+description = "Cloudflare API data export and account report tools"
 readme = "README.md"
 requires-python = ">=3.8"
 license = {text = "AGPL-3.0-only"}

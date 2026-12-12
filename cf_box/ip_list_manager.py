@@ -1,4 +1,4 @@
-"""Refactored Cloudflare IP list manager with async support."""
+"""Cloudflare account report. Despite the module name, no IP list is synchronized."""
 
 import asyncio
 import os
@@ -102,7 +102,7 @@ def generate_markdown_report(
     report_file.parent.mkdir(parents=True, exist_ok=True)
 
     with open(report_file, "w") as f:
-        f.write(f"# Cloudflare IP List Sync Report - {timestamp}\n\n")
+        f.write(f"# Cloudflare Account Report - {timestamp}\n\n")
         f.write(f"**Start Time:** {start_time}\n\n")
         f.write(f"**End Time:** {end_time}\n\n")
         f.write("## Summary\n")
@@ -116,7 +116,7 @@ def generate_markdown_report(
 
 
 async def manage_ip_lists() -> int:
-    """Manage Cloudflare IP lists.
+    """List the visible Cloudflare accounts in a report.
 
     Returns:
         Process exit code: 0 on success, 1 if the token is missing, no account is visible or
@@ -159,7 +159,7 @@ async def manage_ip_lists() -> int:
                 account_name=masked_account_name,
             )
             report_log.append(
-                f"### 📌 Managing IP lists for `{masked_account_name}` (ID: `{masked_account_id}`)"
+                f"### 📌 Account `{masked_account_name}` (ID: `{masked_account_id}`)"
             )
 
     except Exception as e:
@@ -174,8 +174,8 @@ async def manage_ip_lists() -> int:
 
 
 def main() -> int:
-    """Main entry point for IP list manager."""
-    parse_args("cf-ip-manager", "Manage Cloudflare IP lists across accounts.")
+    """Main entry point for the account report."""
+    parse_args("cf-ip-manager", "List the Cloudflare accounts the token can see. It does not synchronize IP lists.")
     configure_logging()
     return asyncio.run(manage_ip_lists())
 

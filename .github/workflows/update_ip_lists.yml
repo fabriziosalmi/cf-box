@@ -1,9 +1,7 @@
-name: Cloudflare IP List Auto-Update
+name: Cloudflare Account Report
 
 on:
-  schedule:
-    - cron: "0 0 * * *"  # Runs daily at midnight UTC
-  workflow_dispatch:  # Allows manual execution
+  workflow_dispatch:  # Manual only: it lists accounts, there is nothing to update daily
 
 jobs:
   update-ip-lists:
@@ -21,7 +19,7 @@ jobs:
       - name: Install Dependencies
         run: pip install -r requirements.txt
 
-      - name: Run Cloudflare IP List Manager
+      - name: Write the account report
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: python -u cloudflare_ip_list_manager.py
@@ -37,6 +35,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "📄 Auto-generated IP list report"
+            git commit -m "📄 Auto-generated account report"
             git push
           fi
