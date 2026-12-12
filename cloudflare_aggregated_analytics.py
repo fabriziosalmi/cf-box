@@ -1,5 +1,6 @@
 import json
 import os
+import sys
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -175,16 +176,16 @@ def save_json(data, filename):
 def export_cloudflare_analytics():
     api_token = os.getenv("CLOUDFLARE_API_TOKEN")
     if not api_token:
-        print("❌ CLOUDFLARE_API_TOKEN is not set.")
-        return
+        print("❌ CLOUDFLARE_API_TOKEN is not set.", file=sys.stderr)
+        return 1
 
     print("📌 Fetching Cloudflare Analytics (Last 24h)...")
 
     # ✅ Fetch Accounts
     accounts = get_cloudflare_accounts()
     if not accounts:
-        print("❌ No accounts found. Exiting.")
-        return
+        print("❌ No accounts found. Exiting.", file=sys.stderr)
+        return 1
 
     # ✅ Define Time Range (Last 24 Hours)
     end_time = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -192,6 +193,7 @@ def export_cloudflare_analytics():
 
     all_results = []
     all_totals = {}
+    failed = []
 
     # ✅ Fetch Data Per Account (One-by-One)
     for account in accounts:
@@ -202,17 +204,23 @@ def export_cloudflare_analytics():
             results, account_totals = process_data(raw_data)
             all_results.extend(results)
             all_totals.update(account_totals)
+        else:
+            failed.append(account["name"])
+
+    if failed:
+        print(f"❌ Incomplete: no analytics for {len(failed)} account(s): {', '.join(failed)}", file=sys.stderr)
 
     if not all_results:
         print("⚠️ No analytics data to export. Exiting.")
-        return
+        return 1 if failed else 0
 
     # ✅ Export to JSON
     save_json(all_results, "cloudflare_aggregated_analytics.json")
     save_json(all_totals, "cloudflare_aggregated_accounts.json")
 
-    print("✅ All exports completed.")
+    print("✅ Exports saved.")
+    return 1 if failed else 0
 
 # ✅ Run Script
 if __name__ == "__main__":
-    export_cloudflare_analytics()
+    sys.exit(export_cloudflare_analytics())

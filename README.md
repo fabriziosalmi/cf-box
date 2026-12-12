@@ -59,7 +59,9 @@ cf-analytics
 ```
 
 Each tool also accepts `--help` and `--version`, which need no token. Exit codes:
-`0` success, `1` missing token, no visible account or unhandled error, `2` unknown option.
+`0` success, `1` missing token, no visible account, a request that failed or an unhandled
+error, `2` unknown option. When some requests fail, what was read is still saved and the
+failed ones are listed on stderr: the export is partial.
 
 ## Two ways to run the same tools
 
@@ -71,13 +73,13 @@ live. Knowing which one you are looking at saves confusion:
 | Code | `cf_box/` | `cloudflare_data_export.py`, `cloudflare_ip_list_manager.py`, `cloudflare_aggregated_analytics.py` |
 | How it runs | `cf-data-export` and the other entry points, `python -m cf_box.data_export`, Docker and Compose | `python3 cloudflare_data_export.py` |
 | Dependencies | `pyproject.toml`: aiohttp, SQLAlchemy, Pydantic, structlog, Jinja2, WeasyPrint | `requirements.txt`: requests, pandas, openpyxl, reportlab |
-| Used by | Everything documented above | The two scheduled workflows in `.github/workflows/` |
+| Used by | Everything documented above | The scheduled workflow in `.github/workflows/` (`cloudflare_ip_list_manager.py`) |
 | Documented in | This README | `data_export.md`, `ip_list_manager.md` |
 
 The package is the supported path: it is what the entry points, the Dockerfile
 and the Compose file use, and it is what `tests/` covers. The root scripts are
-the earlier generation, kept because the daily workflows still run them, so
-`requirements.txt` is not stale: it is what those workflows install.
+the earlier generation, kept because the daily workflow still runs one of them,
+so `requirements.txt` is not stale: it is what that workflow installs.
 
 If you are installing cf-box, use the package. The per-tool documents describe
 the root scripts, which take the same configuration but not the same options.

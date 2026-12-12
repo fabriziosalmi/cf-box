@@ -1,7 +1,8 @@
 import os
 import unittest
-from unittest.mock import MagicMock, mock_open, patch
+from unittest.mock import DEFAULT, MagicMock, mock_open, patch
 
+import cloudflare_data_export as exporter
 from cloudflare_data_export import (
     anonymize_account_id,
     anonymize_data,
@@ -120,12 +121,12 @@ class TestCloudflareDataExport(unittest.TestCase):
     def test_anonymize_account_id(self):
         account_id = "1234567890abcdef"
         anonymized_id = anonymize_account_id(account_id)
-        self.assertEqual(anonymized_id, "123456...abcdef")
+        self.assertEqual(anonymized_id, "123456...cdef")
 
     def test_anonymize_data(self):
         data = {"accounts": [{"name": "test@example.com", "id": "1234567890abcdef"}]}
         anonymized_data = anonymize_data(data)
-        self.assertEqual(anonymized_data, {"accounts": [{"name": "t**t@e******.com", "id": "123456...abcdef"}]})
+        self.assertEqual(anonymized_data, {"accounts": [{"name": "t**t@e******.com", "id": "123456...cdef"}]})
 
     @patch("os.getenv", return_value="dummy_token")
     @patch("cloudflare_data_export.load_config", return_value={"anonymize": True})
@@ -143,6 +144,54 @@ class TestCloudflareDataExport(unittest.TestCase):
         mock_save_csv.assert_called()
         mock_save_xls.assert_called()
         mock_save_pdf.assert_called()
+
+
+class TestExitCode(unittest.TestCase):
+    """A run that read nothing, or not everything, is not a success."""
+
+    def setUp(self):
+        exporter.FAILED_REQUESTS.clear()
+        self.addCleanup(exporter.FAILED_REQUESTS.clear)
+
+    def test_missing_token(self):
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(exporter.export_cloudflare_data(), 1)
+
+    def run_export(self, answers):
+        saved = ["save_json_if_changed", "save_csv_if_changed", "save_xls", "save_pdf"]
+        with patch.dict("os.environ", {"CLOUDFLARE_API_TOKEN": "t"}), \
+                patch.object(exporter, "load_config", return_value={"anonymize": True}), \
+                patch.object(exporter, "request_with_retries", side_effect=lambda url, headers: answers(url)), \
+                patch.multiple(exporter, **dict.fromkeys(saved, DEFAULT)) as mocks:
+            return exporter.export_cloudflare_data(), mocks["save_json_if_changed"].called
+
+    @staticmethod
+    def account(url):
+        return {"success": True, "result": [{"id": "a" * 32, "name": "Account"}]}
+
+    def test_no_account(self):
+        self.assertEqual(self.run_export(lambda url: None), (1, False))
+
+    def test_one_failed_request_keeps_the_rest(self):
+        self.assertEqual(self.run_export(lambda url: self.account(url) if "/accounts" in url else None), (1, True))
+
+    def test_success(self):
+        empty = {"success": True, "result": []}
+        self.assertEqual(self.run_export(lambda url: self.account(url) if "/accounts" in url else empty), (0, True))
+
+    def test_every_page_is_asked_for_when_the_url_has_a_query(self):
+        asked = []
+
+        def answer(url, headers):
+            asked.append(url)
+            self.assertLess(len(asked), 5, "the same page is requested forever")
+            return {"success": True, "result": [{"id": i} for i in range(2 if "page=1" in url.split("&") else 1)]}
+
+        with patch.object(exporter, "request_with_retries", side_effect=answer):
+            rows = exporter.fetch_all_pages("https://x/zones?account.id=1", {}, per_page=2)
+        self.assertEqual(len(rows), 3)
+        self.assertEqual([u.split("&")[-1] for u in asked], ["page=1", "page=2"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
-from cf_box.cli import parse_args
+from cf_box.cli import parse_args, report_failures
 from cf_box.client import CloudflareAPIClient
 from cf_box.logging_config import configure_logging, get_logger
 
@@ -146,7 +146,8 @@ async def export_cloudflare_analytics() -> int:
     """Export Cloudflare analytics data for the last 24 hours.
 
     Returns:
-        Process exit code: 0 on success, 1 if the token is missing or no account is visible
+        Process exit code: 0 on success, 1 if the token is missing, no account is visible or
+        a request failed (what was read is still saved)
     """
     api_token = os.getenv("CLOUDFLARE_API_TOKEN")
     if not api_token:
@@ -165,6 +166,8 @@ async def export_cloudflare_analytics() -> int:
 
         if not accounts:
             logger.warning("no_accounts_found")
+            if report_failures(client.failures):
+                return 1
             print("❌ No accounts found. Exiting.", file=sys.stderr)
             return 1
 
@@ -195,14 +198,14 @@ async def export_cloudflare_analytics() -> int:
         if not all_results:
             logger.warning("no_analytics_data_to_export")
             print("⚠️ No analytics data to export. Exiting.")
-            return 0
+            return report_failures(client.failures)
 
         # Save exports
         save_json(all_results, f"{EXPORT_DIR}/cloudflare_aggregated_analytics.json")
         save_json(all_totals, f"{EXPORT_DIR}/cloudflare_aggregated_accounts.json")
 
         logger.info("analytics_export_completed", total_results=len(all_results))
-        return 0
+        return report_failures(client.failures)
 
     except Exception as e:
         logger.error("analytics_export_failed", error=str(e))

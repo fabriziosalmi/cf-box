@@ -1,5 +1,6 @@
 import requests
 import os
+import sys
 import csv
 import json
 import time
@@ -151,6 +152,17 @@ def save_to_mysql_file(data, filename, table_name):
 
     print(f"✅ MySQL export saved: {path}")
 
+# Requests that gave no usable answer: the export is partial when there is one
+FAILED_REQUESTS = []
+
+def exit_code() -> int:
+    if not FAILED_REQUESTS:
+        return 0
+    print(f"❌ Incomplete: {len(FAILED_REQUESTS)} request(s) to Cloudflare failed.", file=sys.stderr)
+    for failed in FAILED_REQUESTS:
+        print(f"  - {failed}", file=sys.stderr)
+    return 1
+
 # Handle rate limits
 def request_with_retries(url, headers, method="GET", payload=None, max_retries=5):
     for attempt in range(max_retries):
@@ -179,10 +191,15 @@ def fetch_all_pages(url, headers, per_page=50):
     all_results = []
 
     while True:
-        paginated_url = f"{url}?per_page={per_page}&page={page}" if "?" not in url else f"{url}&per_page={per_page}"
+        separator = "&" if "?" in url else "?"
+        paginated_url = f"{url}{separator}per_page={per_page}&page={page}"
         data = request_with_retries(paginated_url, headers)
 
-        if not data or not data.get('success') or not data.get('result'):
+        if not data or not data.get('success'):
+            FAILED_REQUESTS.append(paginated_url)
+            break
+
+        if not data.get('result'):
             break
 
         all_results.extend(data['result'])
@@ -233,16 +250,14 @@ def export_cloudflare_data():
     5. Anonymize the data if the anonymize flag is set in the configuration.
     6. Save the anonymized data in JSON, CSV, XLS, and PDF formats.
 
-    Raises:
-        EnvironmentError: If the CLOUDFLARE_API_TOKEN environment variable is not set.
-
     Returns:
-        None
+        The process exit code: 1 if the token is missing, no account is visible or a
+        request failed (what was read is still saved), else 0
     """
     api_token = os.getenv("CLOUDFLARE_API_TOKEN")
     if not api_token:
-        print("❌ CLOUDFLARE_API_TOKEN is not set.")
-        return
+        print("❌ CLOUDFLARE_API_TOKEN is not set.", file=sys.stderr)
+        return 1
 
     config = load_config("config.yaml")
     anonymize_flag = config.get("anonymize", True)
@@ -256,6 +271,10 @@ def export_cloudflare_data():
         "zones": [],
         "dns_records": []
     }
+
+    if not all_data["accounts"]:
+        print("❌ No Cloudflare accounts found.", file=sys.stderr)
+        return exit_code() or 1
 
     for account in all_data["accounts"]:
         account_id = account["id"]
@@ -280,6 +299,7 @@ def export_cloudflare_data():
     save_csv_if_changed(anonymized_data["dns_records"], "cloudflare_dns_records.csv")
     save_xls(anonymized_data["dns_records"], "cloudflare_dns_records.xlsx")
     save_pdf(anonymized_data, "cloudflare_export.pdf")
+    return exit_code()
 
 if __name__ == "__main__":
-    export_cloudflare_data()
+    sys.exit(export_cloudflare_data())

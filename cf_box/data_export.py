@@ -10,7 +10,7 @@ from typing import Any, Dict, List
 import pandas as pd
 import yaml
 
-from cf_box.cli import parse_args
+from cf_box.cli import parse_args, report_failures
 from cf_box.client import CloudflareAPIClient
 from cf_box.database import DatabaseManager
 from cf_box.logging_config import configure_logging, get_logger
@@ -147,7 +147,8 @@ async def export_cloudflare_data() -> int:
     multiple formats (JSON, CSV, Excel, PDF, SQLite).
 
     Returns:
-        Process exit code: 0 on success, 1 if the token is missing or no account is visible
+        Process exit code: 0 on success, 1 if the token is missing, no account is visible or
+        a request failed (what was read is still saved)
     """
     api_token = os.getenv("CLOUDFLARE_API_TOKEN")
     if not api_token:
@@ -176,6 +177,8 @@ async def export_cloudflare_data() -> int:
 
         if not accounts:
             logger.warning("no_accounts_found")
+            if report_failures(client.failures):
+                return 1
             print("❌ No Cloudflare accounts found.", file=sys.stderr)
             return 1
 
@@ -223,8 +226,8 @@ async def export_cloudflare_data() -> int:
         db_manager.save_zones(all_zones)
         db_manager.save_dns_records(all_dns_records)
 
-        logger.info("export_completed", total_accounts=len(accounts), total_zones=len(all_zones), total_dns_records=len(all_dns_records))
-        return 0
+        logger.info("export_completed", total_accounts=len(accounts), total_zones=len(all_zones), total_dns_records=len(all_dns_records), failures=len(client.failures))
+        return report_failures(client.failures)
 
     except Exception as e:
         logger.error("export_failed", error=str(e))

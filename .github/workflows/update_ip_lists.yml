@@ -34,5 +34,9 @@ jobs:
           git config --global user.name "GitHub Actions"
           git config --global user.email "actions@github.com"
           git add -f reports/
-          git diff --quiet && git diff --staged --quiet || git commit -m "📄 Auto-generated IP list report"
-          git push || echo "No changes to commit"
+          if git diff --staged --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "📄 Auto-generated IP list report"
+            git push
+          fi
