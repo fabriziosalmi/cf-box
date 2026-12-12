@@ -10,8 +10,8 @@ authors:
 repository-code: "https://github.com/fabriziosalmi/cf-box"
 url: "https://github.com/fabriziosalmi/cf-box"
 license: "AGPL-3.0"
-version: "1.1.1"
-date-released: "2026-01-05"
+version: "1.1.2"
+date-released: "2026-12-12"
 keywords:
   - "allowlist"
   - "blacklist"
